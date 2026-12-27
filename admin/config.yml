@@ -1,0 +1,30 @@
+backend:
+  name: git-gateway
+  branch: main
+
+media_folder: "assets/uploads"
+public_folder: "/assets/uploads"
+
+site_url: https://YOUR-SITE-NAME.netlify.app
+display_url: https://YOUR-SITE-NAME.netlify.app
+
+publish_mode: editorial_workflow
+
+collections:
+  - name: "updates"
+    label: "News & Updates"
+    files:
+      - name: "posts"
+        label: "Published Posts"
+        file: "content/posts.json"
+        format: "json"
+        fields:
+          - label: "Posts"
+            name: "posts"
+            widget: "list"
+            fields:
+              - { label: "Title", name: "title", widget: "string" }
+              - { label: "Date", name: "date", widget: "datetime", date_format: "YYYY-MM-DD", time_format: false }
+              - { label: "Category", name: "category", widget: "string" }
+              - { label: "Short summary", name: "summary", widget: "text" }
+              - { label: "Full story", name: "body", widget: "text" }
