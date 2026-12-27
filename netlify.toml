@@ -11,3 +11,8 @@
   for = "/admin/*"
   [headers.values]
     Cache-Control = "no-cache"
+
+[[headers]]
+  for = "/content/posts.json"
+  [headers.values]
+    Cache-Control = "no-cache, no-store, must-revalidate"
