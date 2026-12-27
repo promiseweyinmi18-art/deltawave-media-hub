@@ -1,21 +1,19 @@
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+const supabase=createClient('https://nvayuktkxenfxbtsyiat.supabase.co','sb_publishable_EKZJrQrmsJCYM_n8TJgLsw_Jt_Wj8AK');
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 async function loadDeltaWavePosts(){
-  const latest=document.getElementById('latest-posts');
-  const all=document.getElementById('all-posts');
-  try{
-    const response=await fetch('/content/posts.json',{cache:'no-store'});
-    if(!response.ok) throw new Error('Could not load posts: '+response.status);
-    const data=await response.json();
-    const posts=Array.isArray(data.posts)?data.posts:[];
-    const escapeHtml=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
-    const meta=post=>'<small>'+escapeHtml(post.category||'UPDATE')+' · '+escapeHtml(post.date||'')+'</small>';
-    const card=post=>'<article class="post-card">'+meta(post)+'<h3>'+escapeHtml(post.title||'Untitled')+'</h3><p>'+escapeHtml(post.summary||'')+'</p></article>';
-    const story=post=>'<article class="post-article">'+meta(post)+'<h2>'+escapeHtml(post.title||'Untitled')+'</h2><div class="post-body">'+String(post.body||post.summary||'').split(/\n\s*\n/).map(paragraph=>'<p>'+escapeHtml(paragraph).replace(/\n/g,'<br>')+'</p>').join('')+'</div></article>';
-    if(latest) latest.innerHTML=posts.length?posts.slice().sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))).slice(0,3).map(card).join(''):'<p>New updates will be published here soon.</p>';
-    if(all) all.innerHTML=posts.length?posts.slice().sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))).map(story).join(''):'<p>There are no updates yet. Please check back soon.</p>';
-  }catch(error){
-    console.error('DeltaWave news loading error:',error);
-    if(latest) latest.innerHTML='<p>News updates are temporarily unavailable. Please refresh the page shortly.</p>';
-    if(all) all.innerHTML='<p>News updates are temporarily unavailable. Please refresh the page shortly.</p>';
-  }
+ const latest=document.getElementById('latest-posts'),all=document.getElementById('all-posts');
+ try{
+  const {data,error}=await supabase.from('posts').select('id,title,category,summary,body,image_url,status,published_at,created_at').eq('status','published').order('published_at',{ascending:false});
+  if(error)throw error;
+  const posts=data||[];
+  const date=p=>p.published_at?new Date(p.published_at).toLocaleDateString():new Date(p.created_at).toLocaleDateString();
+  const card=p=>'<article class="post-card">'+(p.image_url?'<img src="'+esc(p.image_url)+'" alt="" style="width:100%;max-height:190px;object-fit:cover;border-radius:6px">':'')+'<small>'+esc(p.category)+' · '+esc(date(p))+'</small><h3>'+esc(p.title)+'</h3><p>'+esc(p.summary)+'</p><a class="text-link" href="news.html#story-'+esc(p.id)+'">Read story →</a></article>';
+  const story=p=>'<article class="post-article" id="story-'+esc(p.id)+'">'+(p.image_url?'<img src="'+esc(p.image_url)+'" alt="" style="width:100%;max-height:420px;object-fit:cover;border-radius:8px">':'')+'<small>'+esc(p.category)+' · '+esc(date(p))+'</small><h2>'+esc(p.title)+'</h2><p>'+esc(p.summary)+'</p><div class="post-body">'+String(p.body||'').split(/\n\s*\n/).map(x=>'<p>'+esc(x).replace(/\n/g,'<br>')+'</p>').join('')+'</div><section class="comment-area" data-post="'+esc(p.id)+'"><h3>Reader discussion</h3><div class="comment-list">Loading comments…</div><form class="comment-form contact-form"><label>Join the discussion<textarea name="body" required maxlength="3000" placeholder="Write a respectful comment…"></textarea></label><button class="button button-gold" type="submit">Post comment</button></form><p class="notice">Sign in to comment. Comments are reviewed before appearing publicly.</p></section></article>';
+  if(latest)latest.innerHTML=posts.length?posts.slice(0,3).map(card).join(''):'<p>New updates will be published here soon.</p>';
+  if(all){all.innerHTML=posts.length?posts.map(story).join(''):'<p>There are no updates yet. Please check back soon.</p>';await loadComments();}
+ }catch(err){console.error(err);if(latest)latest.innerHTML='<p>News updates are temporarily unavailable.</p>';if(all)all.innerHTML='<p>News updates are temporarily unavailable.</p>';}
 }
+async function loadComments(){for(const area of document.querySelectorAll('.comment-area')){const {data,error}=await supabase.from('comments').select('body,created_at,profiles(display_name)').eq('post_id',area.dataset.post).eq('status','approved').order('created_at',{ascending:true});const box=area.querySelector('.comment-list');box.innerHTML=error?'<p>Comments are temporarily unavailable.</p>':(data?.length?data.map(c=>'<div class="post-card" style="margin:10px 0"><b>'+esc(c.profiles?.display_name||'Reader')+'</b><small> · '+esc(new Date(c.created_at).toLocaleString())+'</small><p>'+esc(c.body)+'</p></div>').join(''):'<p class="notice">No comments yet. Be the first to join the discussion.</p>');}}
+document.addEventListener('submit',async e=>{const form=e.target.closest('.comment-form');if(!form)return;e.preventDefault();const {data:{user}}=await supabase.auth.getUser();if(!user){alert('Please sign in first.');location.href='account.html';return;}const body=new FormData(form).get('body').trim();if(!body)return;const area=form.closest('.comment-area');const {error}=await supabase.from('comments').insert({post_id:area.dataset.post,user_id:user.id,body,status:'pending'});if(error){alert(error.message);return;}form.reset();alert('Your comment has been submitted and is awaiting moderation.');});
 document.addEventListener('DOMContentLoaded',loadDeltaWavePosts);
